@@ -14,7 +14,6 @@ from backend.stock_api.public.contracts import (
     ConnectMoneyFlowRequest,
     IndexKlineRequest,
     KlineRequest,
-    ProviderName,
     PublicStockRequest,
 )
 from backend.stock_api.public.errors import UpstreamUnavailable
@@ -90,20 +89,6 @@ class StockMarketDataService:
             request, cancellation_token=cancellation_token
         )
 
-    async def execute_diagnostic(
-        self,
-        request: PublicStockRequest,
-        provider: ProviderName,
-        cancellation_token: AbortSignal | None = None,
-    ) -> dict[str, object]:
-        """Run one fixed source for diagnostics; never expose this to Agent tools."""
-
-        return await self._router.execute(
-            request,
-            cancellation_token=cancellation_token,
-            diagnostic_provider=provider,
-        )
-
     async def aclose(self) -> None:
         if self._transport is not None:
             await self._transport.aclose()
@@ -174,7 +159,7 @@ _MAX_RESULT_CHARACTERS = 64_000
 def bound_agent_result(
     result: dict[str, object], request: PublicStockRequest
 ) -> dict[str, object]:
-    """Copy and bound a complete result only at the model-facing boundary."""
+    """Bound large results without changing the caller’s original report."""
 
     return _bound_result(result, request)
 
@@ -182,11 +167,11 @@ def bound_agent_result(
 def _bound_result(
     result: dict[str, object], request: PublicStockRequest
 ) -> dict[str, object]:
-    candidate = copy.deepcopy(result)
-    if _serialized_length(candidate) <= _MAX_RESULT_CHARACTERS:
-        return candidate
-    data = candidate.get("data")
-    meta = candidate.get("meta")
+    if _serialized_length(result) <= _MAX_RESULT_CHARACTERS:
+        return result
+    result = copy.deepcopy(result)
+    data = result.get("data")
+    meta = result.get("meta")
     if not isinstance(data, dict) or not isinstance(meta, dict):
         raise UpstreamUnavailable("公开数据结果超过输出大小限制。", retryable=False)
     meta["degraded"] = True
@@ -198,11 +183,11 @@ def _bound_result(
     warnings.append("结果已按输出大小限制收缩。")
 
     if isinstance(request, ConnectMoneyFlowRequest):
-        _shrink_connect(candidate, data, meta)
+        _shrink_connect(result, data, meta)
     else:
-        _shrink_text_fields(candidate, data, meta)
-        if _serialized_length(candidate) <= _MAX_RESULT_CHARACTERS:
-            return candidate
+        _shrink_text_fields(result, data, meta)
+        if _serialized_length(result) <= _MAX_RESULT_CHARACTERS:
+            return result
         time_series = isinstance(
             request, (KlineRequest, IndexKlineRequest)
         ) or request.operation in {
@@ -213,18 +198,18 @@ def _bound_result(
         for key in ("quotes", "bars", "points", "items", "reports", "contents"):
             if isinstance(data.get(key), list):
                 _shrink_list(
-                    candidate,
+                    result,
                     data,
                     meta,
                     key,
                     time_series and key in {"bars", "points", "items"},
                 )
-                if _serialized_length(candidate) <= _MAX_RESULT_CHARACTERS:
-                    return candidate
-        _shrink_text_fields(candidate, data, meta)
-    if _serialized_length(candidate) > _MAX_RESULT_CHARACTERS:
+                if _serialized_length(result) <= _MAX_RESULT_CHARACTERS:
+                    return result
+        _shrink_text_fields(result, data, meta)
+    if _serialized_length(result) > _MAX_RESULT_CHARACTERS:
         raise UpstreamUnavailable("公开数据结果超过输出大小限制。", retryable=False)
-    return candidate
+    return result
 
 
 def _shrink_list(

@@ -85,7 +85,6 @@ class RunReport:
                 )
                 for activity in self.tool_activity
             ),
-            "tool_activity": [dict(item) for item in self.tool_activity],
         }
 
 

@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
-from typing import cast
 
 from backend.stock_api.public.cancellation import CancellationToken as AbortSignal
 from backend.stock_api.public.contracts import (
@@ -20,14 +18,14 @@ from backend.stock_api.public.contracts import (
     StockMoneyFlowIntradayRequest,
     StockNewsRequest,
     StockRankingRequest,
-    market_symbol_code,
-    market_symbol_market,
 )
 from backend.stock_api.public.errors import UpstreamUnavailable
 from backend.stock_api.public.providers.base import (
     FixedPublicAdapter,
     build_url,
     parse_jsonp,
+    parse_quotes,
+    provider_symbol,
     public_headers,
 )
 
@@ -42,12 +40,11 @@ class SinaAdapter(FixedPublicAdapter):
         timeout_seconds: float,
         cancellation_token: AbortSignal | None,
     ) -> object:
-        symbols = ",".join(_sina_symbol(item) for item in request.symbols)
+        symbols = ",".join(provider_symbol(item) for item in request.symbols)
         source = await self._text(
             operation=request.operation,
             endpoint="sina_realtime_quotes",
             url=f"https://hq.sinajs.cn/list={symbols}",
-            parameters={"symbols": symbols},
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer="https://finance.sina.com.cn/"),
@@ -87,7 +84,7 @@ class SinaAdapter(FixedPublicAdapter):
             else "/cn/api/json_v2.php/CN_MarketDataService.getKLineData"
         )
         params = {
-            "symbol": _sina_symbol(request.symbol),
+            "symbol": provider_symbol(request.symbol),
             "scale": scale,
             "ma": "no",
             "datalen": request.limit,
@@ -96,7 +93,6 @@ class SinaAdapter(FixedPublicAdapter):
             operation=request.operation,
             endpoint=endpoint,
             url=build_url(origin, path, params),
-            parameters=params,
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer="https://finance.sina.com.cn/"),
@@ -140,7 +136,6 @@ class SinaAdapter(FixedPublicAdapter):
                 "/quotes_service/api/json_v2.php/Market_Center.getHQNodeData",
                 params,
             ),
-            parameters=params,
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer="https://finance.sina.com.cn/"),
@@ -161,7 +156,6 @@ class SinaAdapter(FixedPublicAdapter):
                 "/q/view/newFLJK.php",
                 {"param": "industry"},
             ),
-            parameters={},
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer="https://finance.sina.com.cn/"),
@@ -185,7 +179,7 @@ class SinaAdapter(FixedPublicAdapter):
             "num": request.limit,
             "sort": "opendate",
             "asc": 0,
-            "daima": _sina_symbol(request.symbol),
+            "daima": provider_symbol(request.symbol),
         }
         return await self._money_flow(
             request.operation,
@@ -205,7 +199,7 @@ class SinaAdapter(FixedPublicAdapter):
     ) -> object:
         """Today's totals by order class. Sina has no minute series."""
 
-        params = {"daima": _sina_symbol(request.symbol)}
+        params = {"daima": provider_symbol(request.symbol)}
         return await self._money_flow(
             request.operation,
             "sina_stock_money_flow_today",
@@ -304,7 +298,6 @@ class SinaAdapter(FixedPublicAdapter):
                 f"/quotes_service/api/json_v2.php/{method}",
                 params,
             ),
-            parameters=params,
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer="https://finance.sina.com.cn/"),
@@ -334,7 +327,6 @@ class SinaAdapter(FixedPublicAdapter):
             operation=request.operation,
             endpoint="sina_rolling_news",
             url=build_url("https://feed.mix.sina.com.cn", "/api/roll/get", params),
-            parameters=params,
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer="https://finance.sina.com.cn/"),
@@ -347,13 +339,12 @@ class SinaAdapter(FixedPublicAdapter):
         timeout_seconds: float,
         cancellation_token: AbortSignal | None,
     ) -> object:
-        symbol = _sina_symbol(request.symbol)
+        symbol = provider_symbol(request.symbol)
         return {
             "body": await self._text(
                 operation=request.operation,
                 endpoint="sina_stock_news_page",
                 url=f"https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllNewsStock/symbol/{symbol}.phtml",
-                parameters={"symbol": symbol},
                 timeout_seconds=timeout_seconds,
                 cancellation_token=cancellation_token,
                 headers=public_headers(
@@ -375,48 +366,35 @@ def sina_ranking_rows(request: StockRankingRequest) -> int:
     return min(request.page * request.limit * 2 + 20, 2 * SINA_RANKING_MAX_DEPTH + 20)
 
 
-def _sina_symbol(symbol: str) -> str:
-    return f"{market_symbol_market(symbol).lower()}{market_symbol_code(symbol)}"
+_QUOTE_LINE = re.compile(
+    r'(?:^|[\r\n])\s*var\s+hq_str_([A-Za-z0-9_]+)="((?:\\.|[^"])*)";?'
+)
+
+_SINA_QUOTE_FIELDS: tuple[tuple[str, int], ...] = (
+    ("name", 0),
+    ("open", 1),
+    ("previous_close", 2),
+    ("price", 3),
+    ("high", 4),
+    ("low", 5),
+    ("volume_shares", 8),
+    ("amount_cny", 9),
+    ("date", 30),
+    ("time", 31),
+)
+_SINA_NUMBER_FIELDS = frozenset(
+    {"open", "previous_close", "price", "high", "low", "volume_shares", "amount_cny"}
+)
 
 
 def _parse_quotes(source: str) -> list[dict[str, object]]:
-    quotes: list[dict[str, object]] = []
-    pattern = re.compile(
-        r'(?:^|[\r\n])\s*var\s+hq_str_([A-Za-z0-9_]+)="((?:\\.|[^"])*)";?'
+    return parse_quotes(
+        source,
+        pattern=_QUOTE_LINE,
+        separator=",",
+        fields=_SINA_QUOTE_FIELDS,
+        number_keys=_SINA_NUMBER_FIELDS,
     )
-    for match in pattern.finditer(source):
-        encoded = match.group(2)
-        try:
-            fields = cast(str, json.loads(f'"{encoded}"')).split(",")
-        except (TypeError, ValueError, json.JSONDecodeError):
-            fields = encoded.split(",")
-        quotes.append(
-            {
-                "symbol": match.group(1),
-                "name": _field(fields, 0),
-                "open": _number_field(fields, 1),
-                "previous_close": _number_field(fields, 2),
-                "price": _number_field(fields, 3),
-                "high": _number_field(fields, 4),
-                "low": _number_field(fields, 5),
-                "volume_shares": _number_field(fields, 8),
-                "amount_cny": _number_field(fields, 9),
-                "date": _field(fields, 30),
-                "time": _field(fields, 31),
-            }
-        )
-    return quotes
-
-
-def _field(values: list[str], index: int) -> str:
-    return values[index] if index < len(values) else ""
-
-
-def _number_field(values: list[str], index: int) -> float | None:
-    try:
-        return float(_field(values, index))
-    except ValueError:
-        return None
 
 
 __all__ = ["SINA_RANKING_MAX_DEPTH", "SinaAdapter", "sina_ranking_rows"]

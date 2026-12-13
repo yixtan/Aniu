@@ -5,8 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import date, datetime, timedelta
 
 from backend.business.dreams.models import DreamStatus, MemoryDream
 from backend.business.dreams.ports import (
@@ -14,6 +13,8 @@ from backend.business.dreams.ports import (
     DreamRepositoryPort,
     RunDayQueryPort,
 )
+from backend.business.runs.pipeline_stages import MARKET_TIMEZONE
+from backend.business.shared import utc_now
 from backend.business.shared.ports import CommitterPort
 
 logger = logging.getLogger(__name__)
@@ -25,7 +26,6 @@ class ExecutionFencedError(RuntimeError):
     """Raised when a leased dream can no longer persist its state."""
 
 
-_MARKET_TIMEZONE = ZoneInfo("Asia/Shanghai")
 DREAM_BACKFILL_DAYS = 3
 
 DREAM_RETURNED_NOTHING = (
@@ -58,11 +58,13 @@ class DreamService:
         *,
         committer: CommitterPort | None = None,
         run_days: RunDayQueryPort | None = None,
+        now_provider: Callable[[], datetime] | None = None,
     ) -> None:
         self._repository = repository
         self._agent = agent
         self._run_days = run_days
         self._committer = committer
+        self._now_provider = now_provider or utc_now
 
     async def create_or_get(
         self,
@@ -159,7 +161,7 @@ class DreamService:
             if recent:
                 return recent[0]
         # No run history to go on, so keep the original meaning of the button.
-        current = (now or datetime.now(tz=UTC)).astimezone(_MARKET_TIMEZONE)
+        current = (now or self._now_provider()).astimezone(MARKET_TIMEZONE)
         return current.date() - timedelta(days=1)
 
     async def list_recent(

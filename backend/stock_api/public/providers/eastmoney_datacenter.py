@@ -129,7 +129,6 @@ class EastMoneyDatacenterMixin(FixedPublicAdapter):
             operation=operation,
             endpoint=endpoint,
             url=build_url(DATACENTER_ORIGIN, DATACENTER_PATH, params),
-            parameters={"report": report, "page": page, "page_size": page_size},
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
             headers=public_headers(referer=DATACENTER_REFERER),

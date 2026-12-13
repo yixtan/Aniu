@@ -24,7 +24,7 @@ from backend.business.shared.enums import RunState
 logger = logging.getLogger(__name__)
 
 TraceStepDeltaPublisher = Callable[..., Awaitable[None]]
-_RESULT_DATA_DROP_KEYS = frozenset({"tool_activity", "run_content", "content"})
+_RESULT_DATA_DROP_KEYS = frozenset({"run_content", "content"})
 
 
 def _coerce_dict_arg(payload: dict[str, Any], key: str) -> dict[str, Any] | None:
@@ -159,14 +159,6 @@ class RunExecutionCallbacks:
             )
             await recorder.complete_stage(state_name, "HTML 总结已生成")
 
-    async def on_state_skipped(
-        self,
-        run_id: int,
-        state_name: str,
-        summary: str,
-    ) -> None:
-        await self._require_trace_recorder(run_id).skip_stage(state_name, summary)
-
     async def on_state_degraded(
         self,
         run_id: int,
@@ -249,11 +241,6 @@ class RunExecutionCallbacks:
                         definitions if isinstance(definitions, list) else None
                     ),
                 )
-                return
-            if event_type in {
-                RunEventType.TOOL_LOOP_STOPPED,
-                RunEventType.TOOL_LOOP_FAILED,
-            }:
                 return
             if event_type is RunEventType.TOOL_CALL_REQUESTED:
                 await recorder.start_tool_call_step(

@@ -40,7 +40,7 @@ import type {
 import {
   formatStockApiParameters,
   formatStockApiProvider,
-  formatStockApiToolSource,
+  toolSourceLabel,
 } from "@/lib/stock-api-format";
 import { cn } from "@/lib/utils";
 
@@ -234,7 +234,7 @@ function StockApiToolSourceBadge({ source }: { source: StockApiLogToolSource }) 
       variant="outline"
       className={cn("h-5 rounded-sm px-1.5 text-[11px] font-medium", sourceClass[source])}
     >
-      {formatStockApiToolSource(source)}
+      {toolSourceLabel(source)}
     </Badge>
   );
 }
@@ -280,7 +280,7 @@ function StockApiLogsPanel() {
               <SelectItem value="all">全部工具</SelectItem>
               {stockApiLogToolSources.map((item) => (
                 <SelectItem key={item} value={item}>
-                  {formatStockApiToolSource(item)}
+                  {toolSourceLabel(item)}
                 </SelectItem>
               ))}
             </SelectContent>

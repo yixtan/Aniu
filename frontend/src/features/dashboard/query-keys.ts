@@ -10,3 +10,8 @@ export const awayModeKeys = {
   all: ["away-mode"] as const,
   state: () => [...awayModeKeys.all, "state"] as const,
 };
+
+export const marketKeys = {
+  indices: ["market", "indices"] as const,
+  details: ["market", "details"] as const,
+};

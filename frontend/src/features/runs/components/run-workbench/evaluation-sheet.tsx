@@ -239,7 +239,6 @@ function EvaluationBody({
               <StreamingContent
                 content={evaluation.questions}
                 streaming={false}
-                scrollable={false}
                 variant="process"
               />
             </section>
@@ -247,12 +246,7 @@ function EvaluationBody({
           {showArgument && evaluation.answers ? (
             <section className="space-y-1">
               <h3 className="text-xs font-semibold">回答</h3>
-              <StreamingContent
-                content={evaluation.answers}
-                streaming={false}
-                scrollable={false}
-                variant="process"
-              />
+              <StreamingContent content={evaluation.answers} streaming={false} variant="process" />
             </section>
           ) : null}
         </div>

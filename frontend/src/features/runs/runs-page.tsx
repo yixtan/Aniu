@@ -109,6 +109,9 @@ export function RunsPage() {
   );
 
   const hasRunningRun = runningRun !== null;
+  const activeRunDiscoveryUnavailable =
+    !activeQuery.data && (activeQuery.isPending || activeQuery.isError);
+  const activeRunDiscoveryFailed = activeRunDiscoveryUnavailable && activeQuery.isError;
 
   useEffect(() => {
     if (!hasRunningRun) return;
@@ -166,6 +169,17 @@ export function RunsPage() {
         </div>
       ) : null}
 
+      {activeRunDiscoveryUnavailable ? (
+        <div
+          role={activeRunDiscoveryFailed ? "alert" : "status"}
+          aria-live="polite"
+          className="rounded-md border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-800"
+        >
+          {activeRunDiscoveryFailed
+            ? "无法确认是否已有运行中的任务。为避免重复执行，手动运行暂时不可用；请重新加载页面后再试。"
+            : "正在确认是否已有运行中的任务；确认完成前不能发起新的手动运行。"}
+        </div>
+      ) : null}
       <div className="mb-2 flex items-center justify-between space-y-2">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">任务运行</h1>
@@ -176,7 +190,7 @@ export function RunsPage() {
         <div className="flex items-center gap-2">
           <RunStartButton
             triggerLabel="手动运行"
-            disabled={hasRunningRun}
+            disabled={hasRunningRun || activeRunDiscoveryUnavailable}
             runningRunId={runningRun?.run_id ?? null}
             isStopping={
               effectiveStoppingRunId !== null && effectiveStoppingRunId === runningRun?.run_id
@@ -189,6 +203,9 @@ export function RunsPage() {
             onStarted={(run: RunSummary) => {
               setStoppingRunId(null);
               setPickedDay(today);
+              queryClient.setQueryData<RunSummary[]>(runKeys.active(), (previous) =>
+                [run, ...(previous ?? []).filter((item) => item.run_id !== run.run_id)].slice(0, 5),
+              );
               setSelectedRunId(run.run_id);
               void queryClient.invalidateQueries({ queryKey: runKeys.all });
             }}
@@ -236,9 +253,7 @@ export function RunsPage() {
             <Empty className="min-h-0 py-4">
               <EmptyHeader>
                 <EmptyTitle>暂无运行记录</EmptyTitle>
-                <EmptyDescription>
-                  等待定时任务触发，或直接发起一次手动运行
-                </EmptyDescription>
+                <EmptyDescription>等待定时任务触发，或直接发起一次手动运行</EmptyDescription>
               </EmptyHeader>
             </Empty>
           ) : (
@@ -263,11 +278,7 @@ export function RunsPage() {
           />
           <RunTimetable
             title="盯盘"
-            hint={
-              isToday
-                ? "和操盘撞点时会跳过，虚线即为没有产生运行的时点"
-                : "当天实际发生的运行"
-            }
+            hint={isToday ? "和操盘撞点时会跳过，虚线即为没有产生运行的时点" : "当天实际发生的运行"}
             slots={watchSlots}
             selectedRunId={shownRunId}
             onSelectSlot={selectSlot}
@@ -285,11 +296,7 @@ export function RunsPage() {
           wider screen `flex-1` already hands it the rest of the page, so the
           floor there only has to stop it collapsing. */}
       <div className="flex min-h-[76svh] flex-1 flex-col sm:min-h-[24rem]">
-        <RunWorkbenchPanel
-          runId={shownRunId}
-          now={now}
-          isStopping={effectiveStoppingRunId === shownRunId}
-        />
+        <RunWorkbenchPanel runId={shownRunId} isStopping={effectiveStoppingRunId === shownRunId} />
       </div>
     </div>
   );

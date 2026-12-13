@@ -2,7 +2,7 @@ import { HandoffNotice } from "./handoff-notice";
 import { ValuationCancellationsNotice } from "./valuation-cancellations-notice";
 import { TradingFactsNotice } from "./trading-facts-notice";
 import { ExecutionCheckPanel } from "./execution-check";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { getRunDetail } from "@/lib/api";
@@ -16,11 +16,9 @@ import { runKeys } from "@/features/runs/query-keys";
 
 export function RunWorkbenchPanel({
   runId,
-  now,
   isStopping = false,
 }: {
   runId: number | null;
-  now: Date;
   isStopping?: boolean;
 }) {
   if (runId === null) {
@@ -37,22 +35,17 @@ export function RunWorkbenchPanel({
     );
   }
 
-  return <SelectedRunWorkbench runId={runId} now={now} isStopping={isStopping} />;
+  return <SelectedRunWorkbench runId={runId} isStopping={isStopping} />;
 }
 
-function SelectedRunWorkbench({
-  runId,
-  now,
-  isStopping,
-}: {
-  runId: number;
-  now: Date;
-  isStopping: boolean;
-}) {
+function SelectedRunWorkbench({ runId, isStopping }: { runId: number; isStopping: boolean }) {
+  const [streamConnected, setStreamConnected] = useState(false);
   const detailQuery = useQuery({
     queryKey: runKeys.detail(runId),
     queryFn: () => getRunDetail(runId),
-    refetchInterval: (query) => (query.state.data?.status === "RUNNING" ? 2_000 : false),
+    // The stream is authoritative while connected; poll only as a fallback.
+    refetchInterval: (query) =>
+      query.state.data?.status === "RUNNING" && !streamConnected ? 2_000 : false,
   });
 
   if (detailQuery.error) {
@@ -82,8 +75,8 @@ function SelectedRunWorkbench({
   return (
     <RunWorkbenchContent
       key={detailQuery.data.run_id}
+      onStreamConnectionChange={setStreamConnected}
       initialSnapshot={detailQuery.data}
-      now={now}
       isStopping={isStopping}
     />
   );
@@ -91,16 +84,17 @@ function SelectedRunWorkbench({
 
 function RunWorkbenchContent({
   initialSnapshot,
-  now,
   isStopping,
+  onStreamConnectionChange,
 }: {
   initialSnapshot: RunDetail;
-  now: Date;
   isStopping: boolean;
+  onStreamConnectionChange: (connected: boolean) => void;
 }) {
   const { snapshot, liveStepDeltaByStepId } = useRunSnapshotStream(
     initialSnapshot.status === "RUNNING" ? initialSnapshot.run_id : undefined,
     initialSnapshot,
+    onStreamConnectionChange,
   );
   const isLiveRun = snapshot.status === "RUNNING" && !isStopping;
   const trace = snapshot.trace;
@@ -152,7 +146,7 @@ function RunWorkbenchContent({
     if (el && isLive && stickRef.current) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [trace.stages, liveStepDeltaByStepId, isLive, now]);
+  }, [trace.stages, liveStepDeltaByStepId, isLive]);
 
   return (
     /* `min-h-full`, not `h-full`: the column has to be allowed to outgrow the
@@ -171,7 +165,6 @@ function RunWorkbenchContent({
             <ExecutionCheckPanel runId={snapshot.run_id} status={snapshot.status} />
             <StageTimeline
               run={snapshot}
-              now={now}
               liveStepDeltaByStepId={liveStepDeltaByStepId}
               isStopping={isStopping}
             />

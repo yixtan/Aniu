@@ -16,7 +16,9 @@ vi.mock("@/lib/api", () => ({
 }));
 
 vi.mock("@/features/runs/components/run-start-button", () => ({
-  RunStartButton: () => null,
+  RunStartButton: ({ disabled }: { disabled: boolean }) => (
+    <button disabled={disabled}>手动运行</button>
+  ),
 }));
 
 const workbench = vi.hoisted(() => vi.fn());
@@ -120,11 +122,23 @@ afterEach(() => {
 });
 
 describe("RunsPage", () => {
+  it("blocks manual starts if the active run lookup fails even when the daily list loads", async () => {
+    vi.mocked(listRuns).mockImplementation((_limit, _offset, day) => {
+      if (!day) return Promise.reject(new Error("active query unavailable"));
+      return Promise.resolve([run({ run_id: 20260914101 })]);
+    });
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("无法确认是否已有运行中的任务");
+    expect(screen.getByRole("button", { name: "手动运行" })).toBeDisabled();
+  });
+
   it("lays today out as the times each task was meant to run at", async () => {
     renderPage();
 
     const analysis = await screen.findByRole("region", { name: "操盘" });
     const watch = screen.getByRole("region", { name: "盯盘" });
+    expect(screen.getByRole("button", { name: "手动运行" })).toBeEnabled();
 
     // A morning time that ran, and an afternoon one that has not come yet.
     expect(within(analysis).getByRole("button", { name: "09:30 已完成" })).toBeInTheDocument();
@@ -148,9 +162,7 @@ describe("RunsPage", () => {
     const watch = await screen.findByRole("region", { name: "盯盘" });
     await user.click(within(watch).getByRole("button", { name: "09:33 已完成" }));
 
-    await waitFor(() =>
-      expect(screen.getByTestId("workbench")).toHaveTextContent("20260914301"),
-    );
+    await waitFor(() => expect(screen.getByTestId("workbench")).toHaveTextContent("20260914301"));
   });
 
   it("refuses to select a time that produced no run", async () => {
@@ -163,9 +175,7 @@ describe("RunsPage", () => {
 
   it("draws a past day from its runs alone, with no planned times", async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-    vi.mocked(listRuns).mockResolvedValue([
-      run({ run_id: 20260911101, started_at: NINE_FIFTY }),
-    ]);
+    vi.mocked(listRuns).mockResolvedValue([run({ run_id: 20260911101, started_at: NINE_FIFTY })]);
     renderPage();
 
     await user.click(await screen.findByRole("button", { name: /查看 2026-09-11 的运行日程/ }));

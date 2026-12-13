@@ -122,7 +122,6 @@ class EastMoneyLimitPoolsMixin(FixedPublicAdapter):
                 operation=operation,
                 endpoint=f"em_{pool}_pool",
                 url=build_url(PUSH2EX_ORIGIN, path, params),
-                parameters={"pool": pool, "date": trade_date},
                 timeout_seconds=timeout_seconds,
                 cancellation_token=cancellation_token,
                 headers=public_headers(referer=PUSH2EX_REFERER),

@@ -17,7 +17,6 @@ the difference.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
 
 from backend.stock_api.public.cancellation import CancellationToken as AbortSignal
 from backend.stock_api.public.contracts import (
@@ -101,7 +100,6 @@ class ThsAdapter(FixedPublicAdapter):
                 operation=request.operation,
                 endpoint="ths_getharden",
                 url=https_url,
-                parameters={"date": request.trade_date},
                 timeout_seconds=timeout_seconds,
                 cancellation_token=cancellation_token,
                 headers=public_headers(),
@@ -116,7 +114,6 @@ class ThsAdapter(FixedPublicAdapter):
                 request.operation,
                 "ths_getharden",
                 http_url,
-                {"date": request.trade_date},
                 timeout_seconds=timeout_seconds,
                 cancellation_token=cancellation_token,
                 encoding="gbk",
@@ -197,7 +194,6 @@ class ThsAdapter(FixedPublicAdapter):
             request.operation,
             "ths_hot_list",
             build_url(HOT_LIST_ORIGIN, HOT_LIST_PATH, params),
-            params,
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
         )
@@ -230,7 +226,6 @@ class ThsAdapter(FixedPublicAdapter):
             request.operation,
             "ths_limit_up_pool",
             build_url(LIMIT_UP_POOL_ORIGIN, LIMIT_UP_POOL_PATH, params),
-            params,
             timeout_seconds=timeout_seconds,
             cancellation_token=cancellation_token,
         )
@@ -241,7 +236,6 @@ class ThsAdapter(FixedPublicAdapter):
         operation: str,
         endpoint: str,
         url: str,
-        parameters: Mapping[str, object],
         *,
         timeout_seconds: float,
         cancellation_token: AbortSignal | None,
@@ -252,7 +246,6 @@ class ThsAdapter(FixedPublicAdapter):
                 operation=operation,
                 endpoint=endpoint,
                 url=url,
-                parameters=parameters,
                 timeout_seconds=timeout_seconds,
                 cancellation_token=cancellation_token,
                 headers=public_headers(),

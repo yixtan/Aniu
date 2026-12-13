@@ -33,7 +33,7 @@ import { SectionLabel } from "@/features/settings/components/section-label";
 // From the request type, not the response: the response spells `task_type`
 // as a plain string while the request carries the literal union, and the
 // union is what makes indexing the cadence table exhaustive.
-export type ScheduleKind = CreateSchedulePayload["task_type"];
+type ScheduleKind = CreateSchedulePayload["task_type"];
 
 type Cadence = {
   label: string;

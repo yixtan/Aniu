@@ -412,39 +412,6 @@ class AgentRunnerAdapter(AgentRunnerPort):
         self._harness = harness
         self._label = label
 
-    async def prepare_prompt(
-        self,
-        message: str,
-        *,
-        preserve_prefix: str = "",
-        abort_signal: AbortSignal | None = None,
-    ) -> str:
-        try:
-            return await self._harness.prepare_prompt(
-                message,
-                preserve_prefix=preserve_prefix,
-                abort_signal=abort_signal,
-            )
-        except AgentConfigurationError as exc:
-            raise ServiceConfigurationError(
-                str(exc), status_code=exc.status_code
-            ) from exc
-        except ContextBudgetExceededError as exc:
-            raise ServiceIntegrationError(
-                str(exc),
-                error_code=IntegrationErrorCode.CONTEXT_OVERFLOW,
-            ) from exc
-        except AgentIntegrationError as exc:
-            try:
-                error_code = IntegrationErrorCode(exc.error_code.value)
-            except ValueError:
-                error_code = IntegrationErrorCode.UNKNOWN
-            raise ServiceIntegrationError(
-                str(exc),
-                status_code=exc.status_code,
-                error_code=error_code,
-            ) from exc
-
     async def prompt(
         self,
         message: str,
@@ -529,7 +496,6 @@ class AgentRunnerFactoryAdapter:
             watch_order_plan=workflow.watch_order_plan,
             watch_cancellations_accepted=workflow.cancellations_accepted,
         )
-        system_prompt = ""
 
         async def event_sink(event_name: str, payload: dict[str, object]) -> None:
             sink = workflow.tool_loop_event_sink
@@ -581,7 +547,7 @@ class AgentRunnerFactoryAdapter:
         harness = AgentHarness(
             runtime=cast(LlmRuntimeConfig, runtime),
             llm_client=self._llm_client,
-            system_prompt=system_prompt,
+            system_prompt="",
             tool_registry=stage_registry,
             event_sink=event_sink,
             stream_sink=stream_sink,
