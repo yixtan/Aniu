@@ -237,16 +237,9 @@ class AccountPositionCacheModel(Base):
     captured_at: Mapped[str] = mapped_column(Text, nullable=False)
 
 
-class AccountOrderCacheModel(Base):
-    """Current cached entrust/order snapshot."""
+class _OrderFields:
+    """Fields shared by a live order and its last durable observation."""
 
-    __tablename__ = "account_orders_cache"
-    __table_args__ = (
-        UniqueConstraint("order_id", name="uq_account_orders_cache_order_id"),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    order_id: Mapped[str] = mapped_column(String(64), nullable=False)
     symbol: Mapped[str] = mapped_column(String(6), nullable=False)
     stock_name: Mapped[str] = mapped_column(Text, nullable=False)
     direction: Mapped[str] = mapped_column(String(16), nullable=False)
@@ -259,13 +252,28 @@ class AccountOrderCacheModel(Base):
     updated_at: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
-class AccountDailyEquityModel(Base):
-    """The account's value at one trading day's close, one row per day.
+class AccountOrderCacheModel(_OrderFields, Base):
+    """Current cached entrust/order snapshot."""
 
-    Every other account table holds only the latest refresh and is rebuilt by
-    the next one, so without this nothing remembers what the account was worth
-    yesterday — and a return curve is nothing but that, day after day.
-    """
+    __tablename__ = "account_orders_cache"
+    __table_args__ = (
+        UniqueConstraint("order_id", name="uq_account_orders_cache_order_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    order_id: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class AccountOrderHistoryModel(_OrderFields, Base):
+    """One cumulative order per broker ID, never a source of open orders."""
+
+    __tablename__ = "account_order_history"
+
+    order_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+
+
+class AccountDailyEquityModel(Base):
+    """Account equity at the close or the latest intraday observation."""
 
     __tablename__ = "account_daily_equity"
     __table_args__ = (

@@ -1,4 +1,4 @@
-"""What the cached account says about where its return curve starts and moves."""
+"""What the account history says about where its return curve starts and moves."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.business.performance import AccountStart, DayFill
-from backend.infra.db.models import AccountOrderCacheModel, AccountProfileCacheModel
+from backend.infra.db.models import AccountProfileCacheModel
+from backend.infra.db.order_history import historical_orders
 
 _MARKET_TIMEZONE = ZoneInfo("Asia/Shanghai")
 
@@ -35,16 +36,12 @@ class AccountFactsRepository:
         )
 
     async def day_fills(self) -> list[DayFill]:
-        # The broker's order list is the whole history, and a day order fills
-        # on the day it was placed or not at all, so the day it was placed is
-        # the day it filled.
-        orders = (
-            await self._session.scalars(
-                select(AccountOrderCacheModel)
-                .where(AccountOrderCacheModel.filled_quantity > 0)
-                .order_by(AccountOrderCacheModel.submitted_at.asc())
-            )
-        ).all()
+        history = historical_orders()
+        orders = await self._session.execute(
+            select(history)
+            .where(history.c.filled_quantity > 0)
+            .order_by(history.c.submitted_at, history.c.order_id)
+        )
         fills: list[DayFill] = []
         for order in orders:
             placed = order.submitted_at or order.updated_at

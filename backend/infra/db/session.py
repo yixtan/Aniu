@@ -281,7 +281,10 @@ def _upgrade_memory_schema(connection: Connection) -> None:
 def _upgrade_sqlite_schema(connection: Connection) -> None:
     """Apply additive migrations required by persisted local databases."""
 
+    from backend.infra.db.order_history import archive_cached_orders
+
     _upgrade_memory_schema(connection)
+    connection.execute(archive_cached_orders())
     # New tables arrive through create_all, which runs before this; nothing to
     # migrate for the watchlist beyond that.
 

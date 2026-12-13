@@ -48,3 +48,22 @@ async def test_days_come_back_oldest_first(session) -> None:
         date(2026, 10, 9),
         date(2026, 10, 21),
     ]
+
+
+@pytest.mark.asyncio
+async def test_missing_only_and_late_real_close_survive_reconstruction(session):
+    from dataclasses import replace
+
+    repo = DailyEquityRepository(session)
+    actual = _equity(date(2026, 10, 21), 965_000, 7)
+    estimate = replace(actual, source=EquitySource.RECONSTRUCTED, total_asset=950_000)
+    assert await repo.save_reconstruction(estimate, missing_only=True)
+    newer = replace(estimate, total_asset=955_000)
+    assert not await repo.save_reconstruction(newer, missing_only=True)
+    assert await repo.list_days() == [estimate]
+    assert await repo.save_reconstruction(newer, missing_only=False)
+    assert await repo.list_days() == [newer]
+    await repo.record_day(actual)
+    assert not await repo.save_reconstruction(estimate, missing_only=False)
+    assert not await repo.save_reconstruction(estimate, missing_only=True)
+    assert await repo.list_days() == [actual]

@@ -1,12 +1,7 @@
 """Join placed orders back to the run that placed them.
 
 The owner is read out of the trade tool's own reply, which carries the broker's
-`orderID`, and matched to the order cache by that id.
-
-It is deliberately NOT a column on `account_orders_cache`: that table is
-deleted and rebuilt on every account refresh (see `AccountCacheRepository`), so
-an owner stored there would be wiped twice an hour. Nothing about who placed an
-order belongs in a table that is rebuilt from the broker's answer.
+`orderID`, and matched to the durable order history by that id.
 """
 
 from __future__ import annotations
@@ -19,7 +14,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.business.fill_record.models import AttributedOrder
-from backend.infra.db.models import AccountOrderCacheModel, ToolInvocationModel
+from backend.infra.db.models import ToolInvocationModel
+from backend.infra.db.order_history import historical_orders
 
 TRADE_TOOL = "trade"
 COMPLETED = "COMPLETED"
@@ -55,31 +51,18 @@ class FillRecordRepository:
 
     async def attributed_orders(self) -> list[AttributedOrder]:
         owner = await self._owners()
-        rows = (
-            await self._session.execute(
-                select(
-                    AccountOrderCacheModel.order_id,
-                    AccountOrderCacheModel.symbol,
-                    AccountOrderCacheModel.stock_name,
-                    AccountOrderCacheModel.direction,
-                    AccountOrderCacheModel.quantity,
-                    AccountOrderCacheModel.order_price,
-                    AccountOrderCacheModel.status,
-                    AccountOrderCacheModel.submitted_at,
-                )
-            )
-        ).all()
+        rows = await self._session.execute(select(historical_orders()))
         return [
             AttributedOrder(
-                order_id=str(row[0]),
-                run_id=owner.get(str(row[0])),
-                symbol=row[1],
-                stock_name=row[2],
-                direction=row[3],
-                quantity=int(row[4] or 0),
-                order_price=None if row[5] is None else float(row[5]),
-                status=row[6],
-                submitted_at=_parse(row[7]),
+                order_id=str(row.order_id),
+                run_id=owner.get(str(row.order_id)),
+                symbol=row.symbol,
+                stock_name=row.stock_name,
+                direction=row.direction,
+                quantity=int(row.quantity or 0),
+                order_price=None if row.order_price is None else float(row.order_price),
+                status=row.status,
+                submitted_at=_parse(row.submitted_at),
             )
             for row in rows
         ]
