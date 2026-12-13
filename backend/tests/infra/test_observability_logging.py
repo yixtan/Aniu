@@ -158,8 +158,7 @@ def test_redaction_filter_scrubs_nested_sensitive_keys() -> None:
 def test_formatter_redacts_exception_messages() -> None:
     try:
         raise RuntimeError(
-            "provider failed api_key=test-exception-key "
-            "authorization=Bearer jwt-secret"
+            "provider failed api_key=test-exception-key authorization=Bearer jwt-secret"
         )
     except RuntimeError:
         record = _record(message="provider request failed")
@@ -277,7 +276,9 @@ def test_redacts_a_url_object_passed_as_a_log_argument() -> None:
 def test_redacts_a_preformatted_message_without_args() -> None:
     """A message built with an f-string carries its own secret."""
 
-    record = _record(message=f"posting to https://sctapi.ftqq.com/{SERVERCHAN_KEY}.send")
+    record = _record(
+        message=f"posting to https://sctapi.ftqq.com/{SERVERCHAN_KEY}.send"
+    )
 
     assert RedactionFilter().filter(record) is True
     assert SERVERCHAN_KEY not in record.getMessage()

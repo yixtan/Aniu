@@ -31,7 +31,7 @@ import { getResponseData, openapiClient } from "@/lib/openapi-client";
 export { buildApiUrl } from "@/lib/openapi-client";
 
 type Schemas = components["schemas"];
-export type AuthSessionResponse = Schemas["SessionResponse"];
+type AuthSessionResponse = Schemas["SessionResponse"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -143,7 +143,6 @@ function applySession(payload: AuthSessionResponse): AuthSessionState {
   const next: AuthSessionState = {
     authenticated: payload.authenticated,
     identityInitialized: payload.identity_initialized,
-    username: payload.username ?? null,
     csrfToken: payload.csrf_token ?? (payload.authenticated ? current.csrfToken : null),
   };
   setAuthSession(next);

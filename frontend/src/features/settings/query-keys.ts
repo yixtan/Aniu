@@ -14,3 +14,15 @@ export const notificationKeys = {
 export const reportEmailKeys = {
   settings: ["report-email-settings"] as const,
 };
+
+export const settingsKeys = {
+  all: ["settings"] as const,
+};
+
+export const modelChannelKeys = {
+  all: ["modelChannels"] as const,
+};
+
+export const scheduleKeys = {
+  all: ["schedules"] as const,
+};

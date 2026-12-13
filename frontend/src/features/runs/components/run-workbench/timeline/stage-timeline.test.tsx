@@ -99,6 +99,10 @@ function makeRun(overrides: Partial<RunDetail> = {}): RunDetail {
   };
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 function renderTimeline(run: RunDetail) {
   // The email button issues a mutation, so the tree needs a query client.
   const queryClient = new QueryClient({
@@ -106,7 +110,7 @@ function renderTimeline(run: RunDetail) {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <StageTimeline run={run} now={new Date("2026-07-25T10:00:30Z")} liveStepDeltaByStepId={{}} />
+      <StageTimeline run={run} liveStepDeltaByStepId={{}} />
     </QueryClientProvider>,
   );
 }
@@ -446,14 +450,8 @@ describe("StageTimeline", () => {
       },
     });
 
-    const { container } = render(
-      <StageTimeline
-        run={run}
-        now={new Date("2026-07-25T10:00:30Z")}
-        liveStepDeltaByStepId={{}}
-        isStopping
-      />,
-    );
+    vi.setSystemTime(new Date("2026-07-25T10:00:30Z"));
+    const { container } = render(<StageTimeline run={run} liveStepDeltaByStepId={{}} isStopping />);
     fireEvent.click(screen.getByRole("button", { name: "展开阶段" }));
 
     expect(screen.getAllByText("停止中").length).toBeGreaterThan(0);

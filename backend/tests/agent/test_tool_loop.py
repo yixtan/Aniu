@@ -66,6 +66,17 @@ class Registry:
         self.calls.append(name)
         return await self.get(name).run(**kwargs)
 
+    async def call_idempotently(
+        self,
+        name: str,
+        *,
+        tool_call_id: str,
+        abort_signal: object | None,
+        **kwargs,
+    ):
+        del tool_call_id, abort_signal
+        return await self.call(name, **kwargs)
+
 
 def runtime(*, parallel: int = 8) -> LlmRuntimeConfig:
     return LlmRuntimeConfig(

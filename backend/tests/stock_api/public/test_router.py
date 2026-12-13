@@ -575,7 +575,6 @@ async def test_transport_retries_and_hides_endpoint_from_agent_trace() -> None:
         operation="em_private_endpoint",
         endpoint="private_provider_endpoint",
         url="https://example.test/quote",
-        parameters={"symbol": "600519.SH"},
         headers={},
     )
 

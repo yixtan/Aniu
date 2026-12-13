@@ -2,7 +2,7 @@ import type { getReturnCurve } from "@/lib/api";
 
 export type ReturnCurveData = Awaited<ReturnType<typeof getReturnCurve>>;
 type CurveDay = ReturnCurveData["days"][number];
-export type CurveFill = CurveDay["fills"][number];
+type CurveFill = CurveDay["fills"][number];
 
 export type CurveRange = "1m" | "3m" | "all";
 
@@ -27,7 +27,7 @@ export type CurvePoint = {
   fills: CurveFill[];
 };
 
-export type CurveSummary = {
+type CurveSummary = {
   startDate: string | null;
   accountReturn: number | null;
   benchmarkReturn: number | null;

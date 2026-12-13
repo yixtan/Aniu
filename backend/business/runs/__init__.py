@@ -26,8 +26,6 @@ from backend.business.runs.run_events import (
     StageDegraded,
     StageEntered,
     StageFailed,
-    StageSkipped,
-    TextDelta,
     ToolCallFinished,
     ToolCallStarted,
     TraceEvent,
@@ -83,8 +81,6 @@ __all__ = [
     "StageDegraded",
     "StageEntered",
     "StageFailed",
-    "StageSkipped",
-    "TextDelta",
     "ToolCallFinished",
     "ToolCallStarted",
 ]

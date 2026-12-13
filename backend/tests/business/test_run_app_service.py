@@ -701,9 +701,7 @@ async def test_run_service_segments_run_thinking_and_tool_steps() -> None:
             trigger_source=TriggerSource.MANUAL,
         ),
     )
-    run_stage = next(
-        stage for stage in result.trace["stages"] if stage["key"] == "run"
-    )
+    run_stage = next(stage for stage in result.trace["stages"] if stage["key"] == "run")
     steps = run_stage["steps"]
 
     assert [step["step_id"] for step in steps] == [
@@ -758,9 +756,7 @@ async def test_run_service_keeps_streamed_run_result_after_tools() -> None:
             trigger_source=TriggerSource.MANUAL,
         ),
     )
-    run_stage = next(
-        stage for stage in result.trace["stages"] if stage["key"] == "run"
-    )
+    run_stage = next(stage for stage in result.trace["stages"] if stage["key"] == "run")
     steps = run_stage["steps"]
 
     assert [step["step_id"] for step in steps] == [

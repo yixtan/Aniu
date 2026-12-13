@@ -26,7 +26,6 @@ from backend.infra.repositories.secret_store_repo import SecretStoreRepository
 from backend.infra.repositories.selected_model_repo import SelectedModelRepository
 from backend.infra.repositories.settings_repo import SettingsRepository
 from backend.infra.repositories.stock_api_call_log_repo import (
-    StockApiCallLogRecord,
     StockApiCallLogRepository,
 )
 from backend.infra.repositories.system_status_repo import SystemStatusRepository
@@ -54,7 +53,6 @@ __all__ = [
     "SelectedModelRepository",
     "SettingsRepository",
     "WatchlistRepository",
-    "StockApiCallLogRecord",
     "StockApiCallLogRepository",
     "SystemStatusRepository",
 ]

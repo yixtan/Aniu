@@ -21,7 +21,6 @@ export type StockApiSettings = Schemas["StockApiSettingsResponse"];
 export type StockApiLogToolSource = Schemas["StockApiCallLogResponse"]["tool_source"];
 export type StockApiPublicProvider = Schemas["PublicStockToolResponse"]["providers"][number];
 export type StockApiProvider = Schemas["TraceStockApiCallResponse"]["provider"];
-export type MarketOverview = Schemas["MarketOverviewResponse"];
 export type CreateSchedulePayload = Schemas["CreateScheduleRequest"];
 export type UpdateSchedulePayload = Schemas["UpdateScheduleRequest"];
 export type CreateModelChannelPayload = Schemas["CreateModelChannelWithModelsRequest"];
@@ -31,18 +30,12 @@ export type SelectedModelPayload = Schemas["SelectedModelRequest"];
 export type NotificationChannel = Schemas["NotificationChannelResponse"];
 export type NotificationChannelKind = NotificationChannel["kind"];
 export type NotificationEvent = NotificationChannel["subscribed_events"][number];
-export type NotificationTestResult = Schemas["NotificationTestResultResponse"];
-export type NotificationDelivery = Schemas["NotificationDeliveryResponse"];
-export type NotificationDeliveryPage = Schemas["NotificationDeliveryPageResponse"];
-export type AwayModeState = Schemas["AwayModeResponse"];
 export type WatchlistItem = Schemas["WatchlistItemResponse"];
 export type SystemStatus = Schemas["SystemStatusResponse"];
 export type DailyStatus = Schemas["DailyStatusResponse"];
 export type TokenDay = Schemas["TokenDayResponse"];
 export type DreamStatus = Schemas["DreamStatusResponse"];
-export type ReportEmailSettings = Schemas["ReportEmailSettingsResponse"];
 export type SaveReportEmailSettingsPayload = Schemas["SaveReportEmailSettingsRequest"];
-export type ReportMailResult = Schemas["ReportMailResultResponse"];
 export type CreateNotificationChannelPayload = Schemas["CreateNotificationChannelRequest"];
 export type UpdateNotificationChannelPayload = Schemas["UpdateNotificationChannelRequest"];
 
@@ -115,9 +108,6 @@ export interface RunTrace {
 }
 
 export type RunEvaluation = Schemas["EvaluationResponse"];
-export type FindingCandidate = Schemas["FindingCandidateResponse"];
-
-export type OpenFinding = Schemas["OpenFindingResponse"];
 
 export type RunDetail = Omit<Schemas["RunDetailResponse"], "trace"> & {
   trace: RunTrace;

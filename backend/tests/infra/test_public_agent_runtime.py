@@ -37,6 +37,8 @@ async def test_runtime_factory_registers_public_tools_without_mx_clients() -> No
         "stock_signals",
         "market_sentiment",
         "market_snapshot",
+        "stock_analysis",
+        "industry_snapshot",
     }
 
 
