@@ -24,8 +24,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from datetime import UTC, date, datetime, time, timedelta
-from zoneinfo import ZoneInfo
+from datetime import UTC, date, datetime
 
 import httpx
 from sqlalchemy import select
@@ -36,7 +35,7 @@ from backend.business.performance.reconstruction import (
     holdings_after,
     reconstruct,
 )
-from backend.infra.calendar import TradingCalendar2026
+from backend.business.performance.service import is_close
 from backend.infra.db.models import AccountCacheStateModel, AccountPositionCacheModel
 from backend.infra.db.session import (
     build_database_url,
@@ -44,73 +43,23 @@ from backend.infra.db.session import (
     create_session_factory,
     init_db,
 )
+from backend.infra.integrations.equity_history import (
+    last_settled_day,
+    stock_closes,
+    trading_days,
+)
 from backend.infra.repositories import AccountFactsRepository, DailyEquityRepository
-from backend.stock_api.public import KlineRequest, StockMarketDataService
-
-MARKET_TIMEZONE = ZoneInfo("Asia/Shanghai")
-# A day's closes are final a while after the bell; the same line the curve
-# uses for the index.
-CLOSES_SETTLED = time(15, 30)
-SESSION_CLOSES = time(15, 0)
-PAUSE_BETWEEN_SYMBOLS = 1.5
-MAX_BARS = 300
-
-
-def trading_days(first: date, last: date) -> list[date]:
-    calendar = TradingCalendar2026()
-    days: list[date] = []
-    day = first
-    while day <= last:
-        if calendar.last_trading_day_on_or_before(day) == day:
-            days.append(day)
-        day += timedelta(days=1)
-    return days
-
-
-def is_close(day: DailyEquity) -> bool:
-    captured = day.captured_at.astimezone(MARKET_TIMEZONE)
-    return captured.date() > day.trade_date or captured.time() >= SESSION_CLOSES
-
-
-def last_settled_day(now: datetime) -> date:
-    local = now.astimezone(MARKET_TIMEZONE)
-    today = local.date()
-    if local.time() >= CLOSES_SETTLED:
-        return TradingCalendar2026().last_trading_day_on_or_before(today)
-    return TradingCalendar2026().last_trading_day_on_or_before(
-        today - timedelta(days=1)
-    )
+from backend.stock_api.public import StockMarketDataService
 
 
 async def daily_closes(
     symbols: list[str], *, first: date, last: date
 ) -> dict[str, dict[date, float]]:
-    closes: dict[str, dict[date, float]] = {}
     async with httpx.AsyncClient() as client:
         service = StockMarketDataService.create(http_client=client)
-        for index, symbol in enumerate(symbols):
-            if index:
-                await asyncio.sleep(PAUSE_BETWEEN_SYMBOLS)
-            result = await service.execute(
-                KlineRequest(
-                    symbol=symbol,
-                    period="day",
-                    adjust="none",
-                    start_date=first.isoformat(),
-                    end_date=last.isoformat(),
-                    limit=MAX_BARS,
-                )
-            )
-            data = result.get("data")
-            bars = data.get("bars") if isinstance(data, dict) else None
-            closes[symbol] = {
-                date.fromisoformat(str(bar["time"])[:10]): float(bar["close"])
-                for bar in (bars if isinstance(bars, list) else [])
-                if isinstance(bar, dict)
-                and isinstance(bar.get("time"), str)
-                and isinstance(bar.get("close"), (int, float))
-            }
-            print(f"  {symbol}: {len(closes[symbol])} 天收盘价")
+        closes = await stock_closes(service, symbols, first=first, last=last)
+        for symbol, prices in closes.items():
+            print(f"  {symbol}: {len(prices)} 天收盘价")
     return closes
 
 

@@ -87,6 +87,7 @@ def reconstruct(
     initial_capital: float,
     scale: float,
     captured_at: datetime,
+    reject_short: bool = False,
 ) -> tuple[list[DailyEquity], list[MissingClose]]:
     """Each day's closing value, with the holdings priced at that day's close.
 
@@ -118,6 +119,8 @@ def reconstruct(
         for symbol, quantity in held.items():
             if not quantity:
                 continue
+            if reject_short and quantity < 0:
+                raise ValueError("negative holding at close")
             close = closes.get(symbol, {}).get(day)
             if close is None:
                 missing.append(MissingClose(symbol, day))
