@@ -38,6 +38,15 @@ SESSION_CLOSES = time(15, 0)
 BENCHMARK_SETTLED = time(15, 30)
 
 
+def is_close(day: DailyEquity) -> bool:
+    if day.source is EquitySource.RECONSTRUCTED:
+        return True
+    captured = day.captured_at.astimezone(MARKET_TIMEZONE)
+    return captured.date() > day.trade_date or (
+        captured.date() == day.trade_date and captured.time() >= SESSION_CLOSES
+    )
+
+
 class PerformanceService:
     def __init__(
         self,
@@ -107,7 +116,7 @@ class PerformanceService:
                     total_asset=day.total_asset,
                     market_value=day.market_value,
                     source=day.source.value,
-                    is_close=self._is_close(day),
+                    is_close=is_close(day),
                     benchmark_close=closes.get(day.trade_date),
                     fills=fills.get(day.trade_date, []),
                 )
@@ -159,13 +168,6 @@ class PerformanceService:
         return day < now.date() or (
             day == now.date() and now.time() >= BENCHMARK_SETTLED
         )
-
-    @staticmethod
-    def _is_close(day: DailyEquity) -> bool:
-        if day.source is EquitySource.RECONSTRUCTED:
-            return True
-        captured = day.captured_at.astimezone(MARKET_TIMEZONE)
-        return captured.date() > day.trade_date or captured.time() >= SESSION_CLOSES
 
 
 __all__ = ["PerformanceService"]

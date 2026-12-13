@@ -122,6 +122,7 @@ class AppRuntime:
     auth_login_throttle: AuthLoginThrottle = field(default_factory=AuthLoginThrottle)
     engine: AsyncEngine | None = None
     session_factory: async_sessionmaker[AsyncSession] | None = None
+    equity_backfill_task: asyncio.Task[None] | None = None
     stream_hub: StreamHub | None = None
     llm_client: LLMClient | None = None
     model_connectivity_tester: ModelConnectivityTester | None = None

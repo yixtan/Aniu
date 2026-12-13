@@ -31,19 +31,24 @@ class DailyEquityRepository:
     async def record_day(self, equity: DailyEquity) -> None:
         # One row per day, replaced in place: each refresh is a later reading
         # of the same day, and the last one after the close is the close.
-        model = await self._session.get(
-            AccountDailyEquityModel, equity.trade_date.isoformat()
+        # A simultaneous startup repair may insert first. The observation wins.
+        model = AccountDailyEquityModel
+        values = self._values(equity)
+        stmt = insert(model).values(trade_date=equity.trade_date.isoformat(), **values)
+        await self._session.execute(
+            stmt.on_conflict_do_update(index_elements=[model.trade_date], set_=values)
         )
-        if model is None:
-            model = AccountDailyEquityModel(trade_date=equity.trade_date.isoformat())
-            self._session.add(model)
-        model.total_asset = equity.total_asset
-        model.available_cash = equity.available_cash
-        model.frozen_cash = equity.frozen_cash
-        model.market_value = equity.market_value
-        model.captured_at = equity.captured_at.isoformat()
-        model.source = equity.source.value
-        await self._session.flush()
+
+    @staticmethod
+    def _values(equity: DailyEquity) -> dict[str, object]:
+        return {
+            "total_asset": equity.total_asset,
+            "available_cash": equity.available_cash,
+            "frozen_cash": equity.frozen_cash,
+            "market_value": equity.market_value,
+            "captured_at": equity.captured_at.isoformat(),
+            "source": equity.source.value,
+        }
 
     async def save_reconstruction(
         self, equity: DailyEquity, *, missing_only: bool
@@ -52,14 +57,7 @@ class DailyEquityRepository:
         if equity.source != EquitySource.RECONSTRUCTED:
             raise ValueError("expected reconstructed equity")
         model = AccountDailyEquityModel
-        values = {
-            "total_asset": equity.total_asset,
-            "available_cash": equity.available_cash,
-            "frozen_cash": equity.frozen_cash,
-            "market_value": equity.market_value,
-            "captured_at": equity.captured_at.isoformat(),
-            "source": equity.source.value,
-        }
+        values = self._values(equity)
         stmt = insert(model).values(trade_date=equity.trade_date.isoformat(), **values)
         if missing_only:
             stmt = stmt.on_conflict_do_nothing(index_elements=[model.trade_date])

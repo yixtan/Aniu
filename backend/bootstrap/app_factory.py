@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -269,6 +270,7 @@ async def _initialize_runtime(application: FastAPI, config: RuntimeConfig) -> No
         build_memory_dream_handler,
         build_order_watch_handler,
     )
+    from backend.infra.workers.equity_backfill import EquityBackfill
     from backend.infra.workers.evaluation_worker import EvaluationWorker
     from backend.infra.workers.memory_dream_worker import MemoryDreamWorker
     from backend.infra.workers.run_worker import build_run_worker
@@ -356,6 +358,14 @@ async def _initialize_runtime(application: FastAPI, config: RuntimeConfig) -> No
         )
         await job_runner.sync_memory_dream_job(dream_schedule_time)
         await job_runner.sync_account_refresh_job()
+        backfill = EquityBackfill(
+            session_factory,
+            runtime.require_public_stock_data(),
+            runtime.require_mx_clients().portfolio,
+        )
+        runtime.equity_backfill_task = asyncio.create_task(
+            backfill.run(), name="startup-equity-backfill"
+        )
     else:
         logger.info("scheduler is disabled")
 
@@ -369,6 +379,10 @@ async def _shutdown_runtime(application: FastAPI) -> None:
         except Exception:  # noqa: BLE001 - cleanup must continue for other resources
             logger.exception("failed to close runtime resource %s", name)
 
+    if runtime.equity_backfill_task is not None:
+        runtime.equity_backfill_task.cancel()
+        await asyncio.gather(runtime.equity_backfill_task, return_exceptions=True)
+        runtime.equity_backfill_task = None
     if runtime.job_runner is not None:
         await cleanup("job_runner", runtime.job_runner.shutdown)
         runtime.job_runner = None

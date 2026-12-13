@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
+from math import isfinite
 
 from backend.business.shared.stock_api_source import (
     STOCK_API_SOURCE_OVERVIEW_REFRESH,
@@ -31,19 +32,23 @@ class PublicBenchmarkHistory:
         )
         with stock_api_source(STOCK_API_SOURCE_OVERVIEW_REFRESH):
             result = await self._public_stock_data.execute(request)
-        data = result.get("data")
-        bars = data.get("bars") if isinstance(data, dict) else None
-        closes: dict[date, float] = {}
-        for bar in bars if isinstance(bars, list) else []:
-            if not isinstance(bar, dict):
-                continue
-            day, close = bar.get("time"), bar.get("close")
-            if not isinstance(day, str) or isinstance(close, bool):
-                continue
-            if not isinstance(close, (int, float)) or close <= 0:
-                continue
-            try:
-                closes[date.fromisoformat(day[:10])] = float(close)
-            except ValueError:
-                continue
-        return closes
+        return parse_closes(result)
+
+
+def parse_closes(result: dict[str, object]) -> dict[date, float]:
+    data = result.get("data")
+    bars = data.get("bars") if isinstance(data, dict) else None
+    closes: dict[date, float] = {}
+    for bar in bars if isinstance(bars, list) else []:
+        if not isinstance(bar, dict):
+            continue
+        day, close = bar.get("time"), bar.get("close")
+        if not isinstance(day, str) or isinstance(close, bool):
+            continue
+        if not isinstance(close, (int, float)) or close <= 0 or not isfinite(close):
+            continue
+        try:
+            closes[date.fromisoformat(day[:10])] = float(close)
+        except ValueError:
+            continue
+    return closes
