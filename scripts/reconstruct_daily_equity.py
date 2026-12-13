@@ -13,7 +13,7 @@ It refuses to write when:
 - a recorded close differs from its reconstruction by more than
   --max-error, which defaults to 0.1%.
 
-A recorded day is never overwritten; an earlier reconstruction is. Only
+Use --missing-only to preserve earlier estimates as well as recorded days. Only
 recorded days read after the bell are used to judge the result: one read at
 10:00 is that moment, not the close the reconstruction is of. Daily
 closes are fetched one symbol at a time with a pause in between, from the
@@ -114,7 +114,7 @@ async def daily_closes(
     return closes
 
 
-async def run(*, write: bool, max_error: float) -> int:
+async def run(*, write: bool, max_error: float, missing_only: bool = False) -> int:
     engine = create_engine(build_database_url())
     await init_db(engine)
     sessions = create_session_factory(engine)
@@ -179,9 +179,10 @@ async def run(*, write: bool, max_error: float) -> int:
             for gap in missing:
                 print(f"  {gap.trade_date} {gap.symbol} 没有收盘价，用了前一个收盘价")
 
+            existing = await equity.list_days()
             recorded = {
                 day.trade_date: day
-                for day in await equity.list_days()
+                for day in existing
                 if day.source is EquitySource.RECORDED
             }
             closes_recorded = {
@@ -213,8 +214,9 @@ async def run(*, write: bool, max_error: float) -> int:
                 print(f"偏差超过 {max_error:.2%}，不写入。")
                 return 1
 
+            keep = {d.trade_date for d in existing} if missing_only else set(recorded)
             to_write: list[DailyEquity] = [
-                value for value in values if value.trade_date not in recorded
+                value for value in values if value.trade_date not in keep
             ]
             if not write:
                 print(
@@ -222,10 +224,12 @@ async def run(*, write: bool, max_error: float) -> int:
                     "确认无误后加 --write 写入。"
                 )
                 return 0
+            saved = 0
             for value in to_write:
-                await equity.record_day(value)
+                if await equity.save_reconstruction(value, missing_only=missing_only):
+                    saved += 1
             await session.commit()
-            print(f"已写入 {len(to_write)} 天推算值。")
+            print(f"已写入 {saved} 天推算值。")
             return 0
     finally:
         await engine.dispose()
@@ -242,8 +246,19 @@ def main() -> None:
         default=0.001,
         help="和实际记录相比允许的最大偏差（比例），默认 0.001 即 0.1%%",
     )
+    parser.add_argument(
+        "--missing-only", action="store_true", help="只补空缺交易日，保留之前的推算值"
+    )
     args = parser.parse_args()
-    raise SystemExit(asyncio.run(run(write=args.write, max_error=args.max_error)))
+    raise SystemExit(
+        asyncio.run(
+            run(
+                write=args.write,
+                max_error=args.max_error,
+                missing_only=args.missing_only,
+            )
+        )
+    )
 
 
 if __name__ == "__main__":

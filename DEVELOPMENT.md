@@ -297,15 +297,18 @@ completed 梦境的那些」，最新的优先。所以：
 
 委托缓存每次刷新删表重建，所以任何「已处理过某笔委托」的状态都不能存那儿，否则每次刷新都会重来一遍。
 
-**账户的历史只有 `account_daily_equity` 一张表。** 其余账户表都只存最近一次刷新，妙想接口也只给「此刻」的总资产，
-所以收益曲线靠这张表：每次账户刷新顺手覆盖当天那一行，收盘后最后一次刷新留下的就是收盘值。只在交易日 9:30 之后记——
+**区分当前委托与历史委托。** 妙想返回的委托窗口会缩短。升级时和刷新事务中将委托按编号归档到 `account_order_history`，同一笔部分成交只保留累计数量，不能重复累加。历史收益、成交复盘读取归档。窗口外未确认终态的委托在复盘中标为 UNKNOWN。当前挂单、交易限制、撤单、通知和当次执行核对仍用当前数据。一个数据目录对应一个模拟账户，切换账户需隔离数据目录。升级前已丢失的委托只能从同账户的可信记录恢复，不能根据价格猜测。
+
+**每日收益。** 妙想接口只给当前总资产，收益曲线使用 `account_daily_equity`。每次账户刷新顺手覆盖当天那一行，收盘后最后一次刷新留下的就是收盘值。只在交易日 9:30 之后记——
 开盘前接口显示的还是昨天的收盘，记成今天会让一个没运行的日子看起来像平盘。`captured_at` 早于 15:00 说明那天 Aniu
 中途停了，那行不是收盘值。Aniu 整天没开的日子没有行，要靠成交记录推算补上（`source = reconstructed`）：
 
 ```bash
-.aniu/local/.venv/bin/python -m scripts.reconstruct_daily_equity           # 只预览
-.aniu/local/.venv/bin/python -m scripts.reconstruct_daily_equity --write   # 确认后写入
+.aniu/local/.venv/bin/python -m scripts.reconstruct_daily_equity --missing-only          # 只预览空缺交易日
+.aniu/local/.venv/bin/python -m scripts.reconstruct_daily_equity --missing-only --write  # 保留所有已有记录
 ```
+
+省略 `--missing-only` 时会重新计算已有推算值。写入时始终保护实际记录。
 
 它用成交回放持仓、按当天收盘价估值，手续费按标准费率再整体校准到账户实际付掉的数（现金差额）。推出来的持仓和券商的
 对不上、或者和已记录的收盘值偏差超过 0.1%，都会拒绝写入；已记录的日子永远不覆盖。2026-10 的数据上偏差约 0.005%。

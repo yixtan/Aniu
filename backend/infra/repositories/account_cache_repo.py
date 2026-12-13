@@ -19,6 +19,7 @@ from backend.infra.db.models import (
     AccountPositionCacheModel,
     AccountProfileCacheModel,
 )
+from backend.infra.db.order_history import archive_cached_orders
 from backend.infra.repositories.datetime_codec import parse_datetime
 
 
@@ -104,6 +105,8 @@ class AccountCacheRepository:
         profile_model.position_ratio = snapshot.position_ratio
 
         await self._session.execute(delete(AccountPositionCacheModel))
+        # Also cover caches populated by a legacy writer since startup.
+        await self._session.execute(archive_cached_orders(seed_only=True))
         await self._session.execute(delete(AccountOrderCacheModel))
 
         for position in positions:
@@ -148,6 +151,8 @@ class AccountCacheRepository:
             )
 
         await self._session.flush()
+        # Share the refresh transaction. Disappearing orders stay in history only.
+        await self._session.execute(archive_cached_orders())
         return self._to_state(state_model, profile_model)
 
     async def record_refresh_failure(
